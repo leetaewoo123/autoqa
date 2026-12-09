@@ -2,7 +2,7 @@
 // 브라우저에서 버튼을 누르면 해당 기능 폴더의 Playwright 테스트를 실행하고,
 // 로그/진행률을 SSE(Server-Sent Events)로 화면에 실시간 전달한다.
 //
-// 실행: npm run dashboard  →  http://localhost:3000
+// 실행: npm run dashboard  →  http://localhost:3100  (포트는 .env의 DASHBOARD_PORT로 변경)
 //
 // 주의: 대상 서버는 중복 로그인이 불가능하고, 결과 임시 파일(reports/.raw-results.ndjson)도
 // 실행끼리 공유하므로 테스트는 반드시 한 번에 하나만 실행한다(동시 실행 잠금).
@@ -12,10 +12,13 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// .env의 DASHBOARD_PORT를 읽는다 (없으면 기본값)
+require('dotenv').config({ path: path.join(ROOT, '.env'), quiet: true });
 const TESTCASE_DIR = path.join(ROOT, 'tests', 'testcase');
 const REPORTS_DIR = path.join(ROOT, 'reports');
 const HTML_REPORT_DIR = path.join(ROOT, 'playwright-report');
-const PORT = Number(process.env.DASHBOARD_PORT) || 3000;
+// 3000번은 다른 도구(다른 프로젝트의 대시보드 등)와 겹치기 쉬워 기본값을 3100으로 둔다
+const PORT = Number(process.env.DASHBOARD_PORT) || 3100;
 const HOST = '127.0.0.1'; // 로컬 전용: 다른 PC에서는 접속할 수 없게 루프백에만 바인딩
 const MAX_LOG_LINES = 3000;
 
@@ -307,6 +310,15 @@ const server = http.createServer(async (req, res) => {
 process.on('SIGINT', () => {
   stopRun();
   setTimeout(() => process.exit(0), 500);
+});
+
+// 포트가 이미 사용 중이면 엉뚱한 화면이 열리지 않도록 원인을 알리고 종료한다
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`포트 ${PORT}을(를) 이미 다른 프로그램이 사용 중입니다. .env에 DASHBOARD_PORT=다른번호 를 지정하세요.`);
+    process.exit(1);
+  }
+  throw err;
 });
 
 server.listen(PORT, HOST, () => {

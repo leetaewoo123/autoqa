@@ -131,7 +131,7 @@ cp .env.example .env              # 데모 앱 계정이 들어 있음
 
 npm test                          # 전체 실행 (데모 앱 자동 기동) → reports/test-results-*.xlsx
 npm run test:pairwise             # 다중 검색을 페어와이즈 조합으로
-npm run dashboard                 # 실행 대시보드 → http://localhost:3000
+npm run dashboard                 # 실행 대시보드 → http://localhost:3100
 npm run demo                      # 데모 앱만 띄우기 → http://127.0.0.1:4000
 ```
 
