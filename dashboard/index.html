@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA 테스트 대시보드</title>
+<style>
+  /* ---------- 색상 토큰 (라이트/다크) ---------- */
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f1f3f6; --line: #e6e8ec;
+    --text: #16181d; --sub: #5b6270; --faint: #9aa1ad;
+    --accent: #4f46e5; --accent-soft: #eef0ff; --on-accent: #ffffff;
+    --ok: #16a34a; --fail: #dc2626; --warn: #d97706;
+    --term-bg: #0e1117; --term-text: #c9d1d9; --term-dim: #6e7681;
+    --shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+    --radius: 12px;
+    --scroll: #c9cdd4;
+    color-scheme: light;
+  }
+  /* 다크 테마: 테마 버튼에서 '다크'를 골랐거나, '시스템'인데 윈도우가 다크 모드일 때 */
+  :root[data-theme="dark"] {
+    --bg: #0b0d12; --surface: #13161d; --surface-2: #1a1e27; --line: #262b36;
+    --text: #e8eaef; --sub: #a0a7b4; --faint: #687080;
+    --accent: #818cf8; --accent-soft: #1e1f3a; --on-accent: #0b0d12;
+    --ok: #4ade80; --fail: #f87171; --warn: #fbbf24;
+    --term-bg: #07090d; --shadow: none; --scroll: #333a47;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b0d12; --surface: #13161d; --surface-2: #1a1e27; --line: #262b36;
+      --text: #e8eaef; --sub: #a0a7b4; --faint: #687080;
+      --accent: #818cf8; --accent-soft: #1e1f3a; --on-accent: #0b0d12;
+      --ok: #4ade80; --fail: #f87171; --warn: #fbbf24;
+      --term-bg: #07090d; --shadow: none; --scroll: #333a47;
+      color-scheme: dark;
+    }
+  }
+  /* 얇은 스크롤바 (테마 색에 맞춤) */
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+  pre#log { scrollbar-color: #333a47 transparent; }
+
+  /* 테마 전환 버튼 */
+  .theme-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 8px;
+               color: var(--sub); font-size: 13px; border: 1px solid var(--line); }
+  .theme-btn:hover { color: var(--text); background: var(--surface-2); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 "Pretendard", "Segoe UI", "Malgun Gothic", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  button:disabled { cursor: not-allowed; opacity: .4; }
+  svg { display: block; }
+
+  /* ---------- 상단 바 ---------- */
+  header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 20px;
+           padding: 14px 28px; background: color-mix(in srgb, var(--bg) 85%, transparent);
+           backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .brand .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--on-accent);
+                 display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+  .brand h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  .brand span { color: var(--faint); font-size: 12px; }
+
+  /* 토글 스위치 */
+  .switch { display: flex; align-items: center; gap: 8px; color: var(--sub); font-size: 13px; cursor: pointer; user-select: none; }
+  .switch input { display: none; }
+  .switch i { width: 30px; height: 18px; border-radius: 99px; background: var(--line); position: relative; transition: .2s; }
+  .switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+                     background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: .2s; }
+  .switch input:checked + i { background: var(--accent); }
+  .switch input:checked + i::after { left: 14px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px;
+         font-weight: 600; font-size: 13px; transition: background .15s, opacity .15s; }
+  .btn-primary { background: var(--accent); color: var(--on-accent); }
+  .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000); }
+  .btn-ghost { color: var(--sub); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .btn-danger { background: color-mix(in srgb, var(--fail) 12%, transparent); color: var(--fail); }
+
+  /* ---------- 레이아웃 ---------- */
+  /* 두 열의 바닥을 맞춘다: 오른쪽 열은 로그 박스가 남는 높이를 채운다 */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 20px; padding: 24px 28px 110px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 1050px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 0;
+                 font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: .04em; }
+  .col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+  /* ---------- 기능 목록 ---------- */
+  .group { padding: 6px 8px 10px; }
+  .group + .group { border-top: 1px solid var(--line); }
+  .group-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px; }
+  .group-head h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: .04em; }
+  .group-head button { font-size: 12px; color: var(--faint); opacity: 0; transition: opacity .15s; }
+  .group:hover .group-head button { opacity: 1; }
+  .group-head button:hover { color: var(--accent); }
+
+  .row { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px;
+         cursor: pointer; user-select: none; transition: background .12s; }
+  .row:hover { background: var(--surface-2); }
+  .row.sel { background: var(--accent-soft); }
+  .row.running::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px;
+                         background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* 선택 표시: 원형 체크 */
+  .dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line);
+         display: grid; place-items: center; color: transparent; transition: .12s; }
+  .row:hover .dot { border-color: var(--faint); }
+  .row.sel .dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .row.partial .dot { border-color: var(--accent); }
+  .row.partial .dot svg { display: none; }
+  .row.partial .dot::after { content: ""; width: 8px; height: 2px; border-radius: 2px; background: var(--accent); }
+
+  .row .name { font-weight: 600; min-width: 130px; }
+  .specs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+  .spec { font-size: 12px; padding: 1px 8px; border-radius: 99px; color: var(--faint); border: 1px solid transparent; transition: .12s; }
+  .spec:hover { color: var(--text); border-color: var(--line); }
+  .spec.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+  /* 행에 마우스를 올렸을 때만 보이는 단일 실행 버튼 */
+  .play { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+          color: var(--accent); opacity: 0; transition: .12s; }
+  .row:hover .play { opacity: 1; }
+  .play:hover:not(:disabled) { background: var(--surface); box-shadow: var(--shadow); }
+  .row .play:disabled { visibility: hidden; } /* 실행 중에는 ▶를 아예 숨긴다 */
+  @media (hover: none) { .play, .group-head button { opacity: 1; } }
+
+  /* ---------- 진행 상황 ---------- */
+  .status { padding: 18px; }
+  .status-top { display: flex; align-items: center; gap: 12px; }
+  .state-pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; }
+  .state-pill .led { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .state-pill.run .led { background: var(--accent); animation: pulse 1s infinite; }
+  .state-pill.ok .led { background: var(--ok); } .state-pill.fail .led { background: var(--fail); }
+  .target { color: var(--sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .elapsed { color: var(--faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .bar { height: 6px; border-radius: 99px; background: var(--surface-2); margin: 16px 0; display: flex; overflow: hidden; }
+  .bar span { transition: width .4s ease; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .stat small { color: var(--faint); font-size: 12px; }
+  .stat b em { font-style: normal; font-size: 13px; color: var(--faint); font-weight: 500; }
+
+  .failures { margin: 14px 0 0; padding: 0; list-style: none; max-height: 150px; overflow: auto; }
+  .failures li { font-size: 12.5px; color: var(--fail); padding: 5px 0; border-top: 1px dashed var(--line); }
+
+  /* ---------- 로그 ---------- */
+  .log-panel { flex: 1 1 0; display: flex; flex-direction: column; }
+  /* 왼쪽 메뉴가 짧아 남는 높이가 없을 때도 로그 박스가 접히지 않도록 최소 높이를 준다 */
+  .term { flex: 1 1 0; min-height: 340px; display: flex; flex-direction: column; margin: 12px; border-radius: 10px; background: var(--term-bg); overflow: hidden; }
+  .term-bar { display: flex; gap: 6px; padding: 10px 12px; }
+  .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: #2b313b; }
+  /* 기본 높이는 0으로 두고 남는 공간만큼 늘린다(최소 300px) → 로그가 길어져도 박스가 커지지 않음 */
+  pre#log { flex: 1 1 0; min-height: 300px; height: 0; margin: 0; padding: 0 14px 14px; overflow: auto; color: var(--term-text);
+            font: 12px/1.6 "D2Coding", Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  pre#log .ok { color: #3fb950; } pre#log .x { color: #f85149; } pre#log .dim { color: var(--term-dim); }
+
+  /* ---------- 리포트 ---------- */
+  .reports { list-style: none; margin: 8px 0 0; padding: 0 8px 8px; max-height: 210px; overflow: auto; }
+  .reports li { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+  .reports li:hover { background: var(--surface-2); }
+  .reports a, .link { color: var(--accent); text-decoration: none; font-size: 12.5px; font-weight: 600; }
+  .reports .when { color: var(--faint); font-size: 12px; margin-left: 8px; }
+  .empty { color: var(--faint); font-size: 13px; padding: 10px; }
+
+  /* ---------- 하단 선택 바 (선택이 있을 때만 표시) ---------- */
+  .selbar { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, calc(100% + 40px)); visibility: hidden; z-index: 20;
+            display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 14px;
+            background: var(--text); color: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: transform .25s ease; }
+  .selbar.show { transform: translate(-50%, 0); visibility: visible; }
+  .selbar .summary { font-size: 13px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .selbar .summary b { margin-right: 6px; }
+  .selbar .btn-ghost { color: color-mix(in srgb, var(--bg) 70%, transparent); }
+  .selbar .btn-ghost:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); color: var(--bg); }
+
+  .toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); background: var(--fail); color: #fff;
+           padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 30; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">Q</div><div><h1>QA 테스트 대시보드</h1><span>로컬 실행 · 한 번에 하나씩 실행됩니다</span></div></div>
+  <button class="theme-btn" id="theme-btn" title="테마 전환 (시스템 → 라이트 → 다크)"></button>
+  <label class="switch"><input type="checkbox" id="opt-headed"><i></i>브라우저 표시</label>
+  <label class="switch" title="부분 실행은 기본적으로 엑셀 리포트를 만들지 않습니다. 전체 실행은 항상 생성합니다."><input type="checkbox" id="opt-report"><i></i>엑셀 리포트</label>
+  <label class="switch" title="다중 검색 조합 방식. 켜면 페어와이즈 조합(재검증용), 끄면 전체 조합(첫 검증용)으로 실행합니다."><input type="checkbox" id="opt-pairwise"><i></i>페어와이즈</label>
+  <button class="btn btn-primary run-all" id="run-all">
+    <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.6-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+    전체 실행</button>
+</header>
+
+<main>
+  <!-- 왼쪽: 기능 목록 (행 클릭 = 선택, ▶ = 바로 실행) -->
+  <div class="panel">
+    <div class="panel-title"><span>테스트 기능</span><span id="hint" style="font-weight:500">행을 눌러 선택 · ▶ 바로 실행</span></div>
+    <div id="suites"><div class="empty">불러오는 중...</div></div>
+  </div>
+
+  <!-- 오른쪽: 진행 상황 / 로그 / 리포트 -->
+  <div class="col">
+    <div class="panel status">
+      <div class="status-top">
+        <span id="state" class="state-pill"><span class="led"></span><span id="state-text">대기 중</span></span>
+        <span id="target" class="target"></span>
+        <span id="elapsed" class="elapsed"></span>
+        <button id="stop" class="btn btn-danger" style="display:none">중지</button>
+      </div>
+      <div class="bar"><span id="bar-ok" style="background:var(--ok);width:0"></span><span id="bar-flaky" style="background:var(--warn);width:0"></span><span id="bar-fail" style="background:var(--fail);width:0"></span></div>
+      <div class="stats">
+        <div class="stat"><b><span id="c-done">0</span><em> / <span id="c-total">0</span></em></b><small>진행</small></div>
+        <div class="stat"><b id="c-passed" style="color:var(--ok)">0</b><small>성공</small></div>
+        <div class="stat"><b id="c-failed" style="color:var(--fail)">0</b><small>실패</small></div>
+        <div class="stat"><b id="c-flaky" style="color:var(--warn)">0</b><small>재시도 후 성공</small></div>
+      </div>
+      <ul id="failures" class="failures"></ul>
+    </div>
+
+    <div class="panel log-panel">
+      <div class="panel-title"><span>실행 로그</span></div>
+      <div class="term"><div class="term-bar"><i></i><i></i><i></i></div><pre id="log"></pre></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span>엑셀 리포트</span><a class="link" href="/html-report/" target="_blank">HTML 리포트 열기 ↗</a></div>
+      <ul id="reports" class="reports"></ul>
+    </div>
+  </div>
+</main>
+
+<!-- 하단 선택 바 -->
+<div id="selbar" class="selbar">
+  <div class="summary"><b id="sel-count">0개 선택</b><span id="sel-names"></span></div>
+  <button class="btn btn-ghost" id="clear-sel">해제</button>
+  <button class="btn btn-primary" id="run-selected">
+    <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.6-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>
+    선택 실행</button>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+// 화면 표시용 그룹 이름과 순서
+// 항목이 하나뿐인 폴더(login, security, framework)는 '보안 · 기타' 한 그룹으로 묶는다
+const GROUP_OF = { login: 'etc', security: 'etc', framework: 'etc' };
+const groupOf = (s) => GROUP_OF[s.group] || s.group;
+const GROUP_LABELS = { admin: 'ADMIN', etc: '보안 · 기타' };
+const GROUP_ORDER = ['admin', 'etc'];
+// 기능 순서와 표시 이름: 대상 Admin UI 메뉴 순서/이름과 맞춘다 (목록에 없는 폴더는 맨 뒤에 붙음)
+const MENU = [
+  ['admin/product', 'Product'],
+  ['login', '로그인 보안'], ['security/DI', '디렉터리 인덱싱'], ['framework', '프레임워크 자체 검증'],
+];
+const menuRank = (s) => { const i = MENU.findIndex(([id]) => id === s.id); return i === -1 ? MENU.length : i; };
+const menuLabel = (s) => (MENU.find(([id]) => id === s.id) || [])[1] || s.name;
+// 기능 안의 스펙 순서: 조회/목록 → 생성 → 그 외 (엑셀 리포트 시트 순서와 동일)
+const SPEC_ORDER = ['search', 'list', 'create'];
+const specRank = (sp) => { const i = SPEC_ORDER.indexOf(sp.name); return i === -1 ? SPEC_ORDER.length : i; };
+const ICON_CHECK = '<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5.2l2 2L8 3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_PLAY = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.6-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let current = { running: false, targets: [] };
+let SUITES = [];
+const selected = new Set(); // 선택된 스펙 경로
+let timer = null;
+
+function showToast(msg) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => (t.style.display = 'none'), 3500);
+}
+
+// 실행 요청: targets는 기능 폴더/스펙 경로 배열 (['all']이면 전체). 이미 실행 중이면 서버가 409로 거절한다
+async function run(targets) {
+  const res = await fetch('/api/run', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targets, headed: $('opt-headed').checked, report: $('opt-report').checked, pairwise: $('opt-pairwise').checked }),
+  });
+  if (!res.ok) showToast((await res.json()).error || '실행 실패');
+  else { selected.clear(); syncSelection(); }
+}
+
+// ---------- 선택 ----------
+
+// 선택된 스펙을 실행 인자로 바꾼다. 한 기능의 스펙이 모두 선택됐으면 폴더 경로 하나로 합친다
+function selectedTargets() {
+  const targets = [];
+  SUITES.forEach((s) => {
+    const picked = s.specs.filter((sp) => selected.has(sp.path));
+    if (picked.length === s.specs.length) targets.push(s.path);
+    else picked.forEach((sp) => targets.push(sp.path));
+  });
+  return targets;
+}
+
+// 행/스펙 표시와 하단 선택 바를 선택 상태에 맞춘다
+function syncSelection() {
+  SUITES.forEach((s) => {
+    const row = document.querySelector(`.row[data-path="${s.path}"]`);
+    const n = s.specs.filter((sp) => selected.has(sp.path)).length;
+    row.classList.toggle('sel', n === s.specs.length);
+    row.classList.toggle('partial', n > 0 && n < s.specs.length);
+    row.querySelectorAll('.spec').forEach((el) => el.classList.toggle('on', selected.has(el.dataset.spec)));
+  });
+  const targets = selectedTargets();
+  $('sel-count').textContent = `${targets.length}개 선택`;
+  $('sel-names').textContent = targets.map((t) => t.replace('tests/testcase/', '').replace('.spec.ts', '')).join(', ');
+  $('selbar').classList.toggle('show', selected.size > 0);
+  $('run-selected').disabled = current.running;
+}
+
+function toggleSpecs(paths, on) {
+  paths.forEach((p) => (on ? selected.add(p) : selected.delete(p)));
+  syncSelection();
+}
+
+// ---------- 목록 그리기 ----------
+
+async function loadSuites() {
+  SUITES = await (await fetch('/api/suites')).json();
+  SUITES.sort((a, b) => menuRank(a) - menuRank(b) || a.id.localeCompare(b.id));
+  SUITES.forEach((s) => s.specs.sort((a, b) => specRank(a) - specRank(b) || a.name.localeCompare(b.name)));
+  const groups = {};
+  SUITES.forEach((s) => (groups[groupOf(s)] ||= []).push(s));
+  const order = Object.keys(groups).sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));
+  $('suites').innerHTML = order.map((g) => `
+    <div class="group">
+      <div class="group-head"><h3>${esc(GROUP_LABELS[g] || g)}</h3><button data-group="${esc(g)}">모두 선택</button></div>
+      ${groups[g].map((s) => `
+        <div class="row" data-path="${esc(s.path)}">
+          <span class="dot">${ICON_CHECK}</span>
+          <span class="name">${esc(menuLabel(s))}</span>
+          <span class="specs">${s.specs.length > 1 ? s.specs.map((sp) =>
+            `<span class="spec" data-spec="${esc(sp.path)}" title="이 스펙만 선택/해제">${esc(sp.name)}</span>`).join('') : ''}</span>
+          <button class="play" data-run="${esc(s.path)}" title="${esc(menuLabel(s))} 바로 실행">${ICON_PLAY}</button>
+        </div>`).join('')}
+    </div>`).join('');
+  syncSelection();
+  applyRunning();
+}
+
+async function loadReports(list) {
+  const reports = list || (await (await fetch('/api/reports')).json());
+  const fmt = (ms) => new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  $('reports').innerHTML = reports.length
+    ? reports.map((r) => `<li><span>${esc(r.name.replace('test-results-', '').replace('.xlsx', ''))}<span class="when">${fmt(r.mtime)}</span></span>
+        <a href="/reports/${encodeURIComponent(r.name)}">다운로드</a></li>`).join('')
+    : '<li class="empty">아직 생성된 엑셀 리포트가 없습니다.</li>';
+}
+
+// ---------- 실행 상태 ----------
+
+// 실행 중에는 실행 버튼을 모두 잠그고, 실행 대상 행에 표시를 한다
+function applyRunning() {
+  const running = !!current.running;
+  document.querySelectorAll('.play, #run-all, #run-selected').forEach((b) => (b.disabled = running));
+  $('stop').style.display = running ? '' : 'none';
+  const targets = current.targets || [];
+  document.querySelectorAll('.row').forEach((r) =>
+    r.classList.toggle('running', running &&
+      (targets.includes('all') || targets.some((t) => t === r.dataset.path || t.startsWith(r.dataset.path + '/')))));
+}
+
+function fmtElapsed(ms) {
+  const s = Math.floor(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초` : `${s}초`;
+}
+
+function render(s) {
+  current = s;
+  const p = s.progress, total = p.total || 1;
+  $('c-done').textContent = p.done; $('c-total').textContent = p.total;
+  $('c-passed').textContent = p.passed; $('c-failed').textContent = p.failed; $('c-flaky').textContent = p.flaky;
+  $('bar-ok').style.width = `${(p.passed / total) * 100}%`;
+  $('bar-flaky').style.width = `${(p.flaky / total) * 100}%`;
+  $('bar-fail').style.width = `${(p.failed / total) * 100}%`;
+  $('failures').innerHTML = s.failures.map((f) => `<li>✕ ${esc(f)}</li>`).join('');
+
+  const ts = s.targets || [];
+  $('target').textContent = ts.includes('all') ? '전체' : ts.map((t) => t.replace('tests/testcase/', '').replace('.spec.ts', '')).join(', ');
+  $('target').title = $('target').textContent;
+
+  let cls = '', text = '대기 중';
+  if (s.running) { cls = 'run'; text = '실행 중'; }
+  else if (s.startedAt && s.stopped) text = '중지됨';
+  else if (s.startedAt && s.exitCode === 0) { cls = 'ok'; text = '모두 통과'; }
+  else if (s.startedAt) { cls = 'fail'; text = '실패 있음'; }
+  $('state').className = `state-pill ${cls}`; $('state-text').textContent = text;
+
+  clearInterval(timer);
+  const tick = () => { $('elapsed').textContent = s.startedAt ? fmtElapsed((s.endedAt || Date.now()) - s.startedAt) : ''; };
+  tick();
+  if (s.running) timer = setInterval(tick, 1000);
+  applyRunning();
+  if (SUITES.length) syncSelection();
+}
+
+// 로그 출력: 성공/실패 줄에 색을 입히고, 맨 아래를 보고 있을 때만 자동 스크롤
+function appendLog(lines) {
+  const el = $('log');
+  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
+  el.insertAdjacentHTML('beforeend', lines.map((l) => {
+    const cls = /^\s*(ok|✓)\s/.test(l) ? 'ok' : /^\s*(x|✘)\s|failed|error/i.test(l) ? 'x' : /^(>|◇|■)/.test(l) ? 'dim' : '';
+    return `<span class="${cls}">${esc(l)}</span>\n`;
+  }).join(''));
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+// 서버 이벤트 구독 (연결이 끊기면 브라우저가 자동 재연결)
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('state', (e) => render(JSON.parse(e.data)));
+  es.addEventListener('logs', (e) => { $('log').innerHTML = ''; appendLog(JSON.parse(e.data)); });
+  es.addEventListener('log', (e) => appendLog([JSON.parse(e.data)]));
+  es.addEventListener('reset', () => ($('log').innerHTML = ''));
+  es.addEventListener('reports', (e) => loadReports(JSON.parse(e.data)));
+}
+
+// ---------- 이벤트 ----------
+$('suites').addEventListener('click', (e) => {
+  // ▶ : 그 기능만 바로 실행
+  const play = e.target.closest('.play');
+  if (play) { if (!play.disabled) run([play.dataset.run]); return; }
+  // 그룹 '모두 선택' 토글
+  const g = e.target.closest('[data-group]');
+  if (g) {
+    const specs = SUITES.filter((s) => groupOf(s) === g.dataset.group).flatMap((s) => s.specs.map((sp) => sp.path));
+    toggleSpecs(specs, !specs.every((p) => selected.has(p)));
+    return;
+  }
+  // 스펙 이름: 그 스펙만 선택/해제
+  const spec = e.target.closest('.spec');
+  if (spec) { toggleSpecs([spec.dataset.spec], !selected.has(spec.dataset.spec)); return; }
+  // 행: 기능 전체 선택/해제
+  const row = e.target.closest('.row');
+  if (row) {
+    const specs = SUITES.find((s) => s.path === row.dataset.path).specs.map((sp) => sp.path);
+    toggleSpecs(specs, !specs.every((p) => selected.has(p)));
+  }
+});
+
+$('run-all').addEventListener('click', () => run(['all']));
+$('run-selected').addEventListener('click', () => run(selectedTargets()));
+$('clear-sel').addEventListener('click', () => { selected.clear(); syncSelection(); });
+$('stop').addEventListener('click', () => { if (confirm('실행 중인 테스트를 중지할까요?')) fetch('/api/stop', { method: 'POST' }); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { selected.clear(); syncSelection(); } });
+
+// ---------- 테마 (시스템 → 라이트 → 다크 순환, 브라우저에 기억) ----------
+const THEMES = [
+  { key: 'system', label: '시스템', icon: '<svg width="14" height="14" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M5.5 14h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' },
+  { key: 'light', label: '라이트', icon: '<svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' },
+  { key: 'dark', label: '다크', icon: '<svg width="14" height="14" viewBox="0 0 16 16"><path d="M13.5 9.6A6 6 0 0 1 6.4 2.5a6 6 0 1 0 7.1 7.1z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>' },
+];
+function applyTheme(key) {
+  const t = THEMES.find((x) => x.key === key) || THEMES[0];
+  if (t.key === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t.key);
+  $('theme-btn').innerHTML = `${t.icon}${t.label}`;
+  try { localStorage.setItem('qa-dash-theme', t.key); } catch {}
+}
+$('theme-btn').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'system';
+  applyTheme(THEMES[(THEMES.findIndex((x) => x.key === cur) + 1) % THEMES.length].key);
+});
+let savedTheme = 'system';
+try { savedTheme = localStorage.getItem('qa-dash-theme') || 'system'; } catch {}
+applyTheme(savedTheme);
+
+loadSuites();
+loadReports();
+connect();
+</script>
+</body>
+</html>

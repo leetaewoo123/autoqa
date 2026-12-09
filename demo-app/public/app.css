@@ -1,0 +1,49 @@
+/* 데모 Admin 앱 스타일 (최소한) */
+:root { --primary: #2f5bd3; --danger: #c43c3c; --border: #d9dee7; --muted: #6b7280; --bg: #f5f7fb; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: #1f2937; }
+a { color: var(--primary); }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; background: #1f2a44; }
+.topbar .brand { color: #fff; font-weight: 700; text-decoration: none; }
+.topbar .btn-link { color: #cbd5e1; }
+main { max-width: 1100px; margin: 24px auto; padding: 0 24px; }
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.page-header h2 { margin: 0; }
+.btn { display: inline-block; padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px; background: #fff; color: #1f2937; cursor: pointer; text-decoration: none; font: inherit; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-link { border: none; background: none; color: var(--primary); padding: 4px 0; }
+.btn-sm { padding: 2px 8px; }
+input, select, textarea { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; width: 100%; }
+input[type="checkbox"] { width: auto; }
+.search-box, .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0; }
+.grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
+.range { display: flex; gap: 6px; align-items: center; }
+label.check { flex-direction: row !important; align-items: center; gap: 6px; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.list-header select { width: auto; }
+.table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); }
+.table th, .table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.table thead th { background: #eef2f8; }
+.table.detail th { width: 180px; background: #f8fafc; }
+.empty { text-align: center !important; color: var(--muted); padding: 24px !important; }
+.pagination { display: flex; gap: 4px; list-style: none; padding: 0; justify-content: center; margin: 16px 0; }
+.page-link { display: block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; background: #fff; text-decoration: none; }
+.page-item.active .page-link { background: var(--primary); color: #fff; border-color: var(--primary); }
+.page-item.disabled .page-link { color: #b6bcc8; pointer-events: none; }
+.field { margin-bottom: 12px; }
+.field > label { display: block; margin-bottom: 4px; color: var(--muted); }
+.invalid-feedback { color: var(--danger); font-size: 13px; margin-top: 4px; }
+.alert { padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; }
+.alert-danger { background: #fde8e8; color: #9b1c1c; }
+.alert-warning { background: #fef3c7; color: #92400e; }
+.login-card { max-width: 360px; margin: 80px auto; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 28px; }
+.login-card form { display: flex; flex-direction: column; gap: 8px; }
+.login-card button { margin-top: 8px; }
+.modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 10px; min-width: 340px; max-width: 480px; }
+.modal-body { padding: 20px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }

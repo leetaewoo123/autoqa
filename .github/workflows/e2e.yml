@@ -1,0 +1,38 @@
+name: e2e
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      combo_mode:
+        description: 다중 검색 조합 방식 (full / pairwise)
+        default: pairwise
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 푸시마다 도는 회귀 실행은 페어와이즈, 수동 실행에서는 전체 조합도 고를 수 있다
+      COMBO_MODE: ${{ github.event.inputs.combo_mode || 'pairwise' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # 데모 앱 전용 계정이라 예시 파일을 그대로 쓴다
+      - run: cp .env.example .env
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            reports/*.xlsx
+            playwright-report/
+          retention-days: 14

@@ -1,0 +1,25 @@
+{
+  "name": "playwright-admin-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright E2E test framework for admin web UIs: pairwise multi-search combos, security checks (SQLi/XSS/CI/DI), Excel reporting and a local run dashboard",
+  "license": "MIT",
+  "scripts": {
+    "test": "playwright test",
+    "test:pairwise": "cross-env COMBO_MODE=pairwise playwright test",
+    "demo": "node demo-app/server.js",
+    "dashboard": "node dashboard/server.js"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.0.0",
+    "cross-env": "^7.0.3",
+    "dotenv": "^17.4.2",
+    "exceljs": "^4.4.0",
+    "typescript": "^7.0.2"
+  }
+}
