@@ -4,7 +4,7 @@ Admin 웹 UI를 위한 **Playwright E2E 테스트 프레임워크**입니다.
 실무에서 사내 Admin 웹의 회귀 테스트를 자동화하며 만든 구조를, 공개용으로 일반화하고
 직접 만든 **데모 Admin 앱**을 대상으로 다시 구성했습니다. `clone → install → test` 만으로 바로 실행됩니다.
 
-![CI](https://github.com/leetaewoo123/playwright-admin-qa/actions/workflows/e2e.yml/badge.svg)
+![CI](https://github.com/leetaewoo123/autoqa/actions/workflows/e2e.yml/badge.svg)
 
 | 항목 | 내용 |
 |---|---|
